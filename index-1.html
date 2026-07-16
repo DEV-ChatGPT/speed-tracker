@@ -1,0 +1,1275 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#050505" />
+  <meta name="color-scheme" content="dark" />
+  <title>Velocity — GPS Speed Tracker</title>
+
+  <style>
+    :root {
+      --bg: #050505;
+      --panel: rgba(255,255,255,.055);
+      --panel-strong: rgba(255,255,255,.085);
+      --line: rgba(255,255,255,.09);
+      --text: #ffffff;
+      --muted: #8f959d;
+      --accent: #5cff9a;
+      --accent-2: #38d9ff;
+      --danger: #ff5d73;
+      --warning: #ffcc66;
+      --ring: 0deg;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html {
+      min-height: 100%;
+      background: var(--bg);
+    }
+
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      color: var(--text);
+      background:
+        radial-gradient(circle at 50% -10%, rgba(56,217,255,.12), transparent 36%),
+        radial-gradient(circle at 14% 88%, rgba(92,255,154,.08), transparent 30%),
+        #050505;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
+        "Segoe UI", sans-serif;
+      overflow-x: hidden;
+      overscroll-behavior: none;
+    }
+
+    button {
+      font: inherit;
+    }
+
+    .noise {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      opacity: .035;
+      background-image:
+        repeating-radial-gradient(circle at 0 0, transparent 0, #fff 1px, transparent 2px);
+      background-size: 8px 8px;
+      mix-blend-mode: soft-light;
+    }
+
+    .app {
+      width: min(100%, 560px);
+      min-height: 100dvh;
+      margin: 0 auto;
+      padding:
+        max(20px, env(safe-area-inset-top))
+        18px
+        max(22px, env(safe-area-inset-bottom));
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      z-index: 1;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .logo-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .logo-mark {
+      width: 38px;
+      height: 38px;
+      border: 1px solid rgba(255,255,255,.12);
+      border-radius: 13px;
+      display: grid;
+      place-items: center;
+      background:
+        linear-gradient(145deg, rgba(255,255,255,.08), rgba(255,255,255,.025));
+      box-shadow:
+        inset 0 1px 0 rgba(255,255,255,.08),
+        0 10px 28px rgba(0,0,0,.35);
+    }
+
+    .logo-mark::before {
+      content: "";
+      width: 18px;
+      height: 18px;
+      border: 3px solid var(--accent);
+      border-left-color: transparent;
+      border-radius: 50%;
+      transform: rotate(-18deg);
+      filter: drop-shadow(0 0 8px rgba(92,255,154,.45));
+    }
+
+    .brand {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 900;
+      letter-spacing: .14em;
+      text-transform: uppercase;
+    }
+
+    .brand-sub {
+      margin-top: 2px;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 650;
+      letter-spacing: .04em;
+    }
+
+    .icon-button {
+      width: 42px;
+      height: 42px;
+      border-radius: 14px;
+      border: 1px solid var(--line);
+      background: var(--panel);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+    }
+
+    .icon-button:active {
+      transform: scale(.97);
+    }
+
+    .tracker-card {
+      margin-top: 22px;
+      border: 1px solid var(--line);
+      border-radius: 30px;
+      background:
+        linear-gradient(180deg, rgba(255,255,255,.058), rgba(255,255,255,.02));
+      box-shadow:
+        inset 0 1px 0 rgba(255,255,255,.07),
+        0 24px 80px rgba(0,0,0,.45);
+      overflow: hidden;
+      position: relative;
+    }
+
+    .tracker-card::before {
+      content: "";
+      position: absolute;
+      inset: -1px;
+      border-radius: inherit;
+      pointer-events: none;
+      background:
+        linear-gradient(135deg, rgba(56,217,255,.08), transparent 35%, rgba(92,255,154,.06));
+      mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+      -webkit-mask-composite: xor;
+      mask-composite: exclude;
+      padding: 1px;
+    }
+
+    .tracker-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 18px 18px 0;
+    }
+
+    .gps-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 34px;
+      padding: 0 12px;
+      border-radius: 999px;
+      background: rgba(255,255,255,.055);
+      border: 1px solid var(--line);
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: .04em;
+    }
+
+    .gps-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #575c63;
+      box-shadow: 0 0 0 4px rgba(255,255,255,.035);
+    }
+
+    .gps-pill.active {
+      color: var(--accent);
+      background: rgba(92,255,154,.075);
+      border-color: rgba(92,255,154,.16);
+    }
+
+    .gps-pill.active .gps-dot {
+      background: var(--accent);
+      box-shadow:
+        0 0 0 4px rgba(92,255,154,.08),
+        0 0 18px rgba(92,255,154,.72);
+      animation: pulse 1.5s infinite;
+    }
+
+    .gps-pill.error {
+      color: var(--danger);
+      background: rgba(255,93,115,.08);
+      border-color: rgba(255,93,115,.18);
+    }
+
+    .gps-pill.error .gps-dot {
+      background: var(--danger);
+    }
+
+    @keyframes pulse {
+      50% { opacity: .38; }
+    }
+
+    .trip-time {
+      color: var(--muted);
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .gauge-wrap {
+      min-height: 370px;
+      padding: 22px 12px 10px;
+      display: grid;
+      place-items: center;
+    }
+
+    .gauge {
+      width: min(84vw, 370px);
+      aspect-ratio: 1;
+      border-radius: 50%;
+      padding: 16px;
+      background:
+        conic-gradient(
+          from 225deg,
+          var(--accent) 0deg,
+          var(--accent-2) var(--ring),
+          rgba(255,255,255,.07) var(--ring),
+          rgba(255,255,255,.07) 270deg,
+          transparent 270deg
+        );
+      position: relative;
+      filter: drop-shadow(0 0 30px rgba(56,217,255,.05));
+      transition: background .35s ease;
+    }
+
+    .gauge::before {
+      content: "";
+      position: absolute;
+      inset: 16px;
+      border-radius: 50%;
+      background:
+        radial-gradient(circle at 50% 34%, rgba(255,255,255,.065), transparent 42%),
+        #080808;
+      border: 1px solid rgba(255,255,255,.075);
+      box-shadow:
+        inset 0 20px 70px rgba(255,255,255,.025),
+        0 0 0 12px rgba(0,0,0,.2);
+    }
+
+    .gauge::after {
+      content: "";
+      position: absolute;
+      inset: 4px;
+      border-radius: 50%;
+      border: 1px solid rgba(255,255,255,.04);
+    }
+
+    .gauge-core {
+      position: absolute;
+      inset: 35px;
+      z-index: 1;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      text-align: center;
+    }
+
+    .speed-number {
+      margin: 0;
+      font-size: clamp(96px, 26vw, 142px);
+      line-height: .82;
+      font-weight: 950;
+      letter-spacing: -.075em;
+      font-variant-numeric: tabular-nums;
+      transform: translateX(-.035em);
+      text-shadow:
+        0 0 26px rgba(255,255,255,.05),
+        0 12px 36px rgba(0,0,0,.45);
+    }
+
+    .unit {
+      margin-top: 20px;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 900;
+      letter-spacing: .24em;
+      text-transform: uppercase;
+    }
+
+    .signal {
+      margin-top: 14px;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 650;
+    }
+
+    .ticks {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+
+    .tick {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 2px;
+      height: 8px;
+      background: rgba(255,255,255,.19);
+      transform-origin: 50% calc(50% + 154px);
+      border-radius: 999px;
+    }
+
+    .tip {
+      margin: 0 18px 18px;
+      padding: 13px 14px;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      color: var(--muted);
+      background: rgba(255,255,255,.028);
+      font-size: 12.5px;
+      line-height: 1.5;
+      text-align: center;
+    }
+
+    .tip strong {
+      color: #fff;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    .stat {
+      min-width: 0;
+      min-height: 92px;
+      padding: 15px;
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      background:
+        linear-gradient(155deg, rgba(255,255,255,.055), rgba(255,255,255,.02));
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.045);
+    }
+
+    .stat-label {
+      display: block;
+      color: var(--muted);
+      font-size: 10px;
+      font-weight: 900;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+
+    .stat-value {
+      display: block;
+      margin-top: 11px;
+      overflow: hidden;
+      font-size: 23px;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .controls {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    .button {
+      min-height: 60px;
+      border: 0;
+      border-radius: 19px;
+      cursor: pointer;
+      font-weight: 900;
+      transition: transform .12s ease, opacity .12s ease, box-shadow .12s ease;
+    }
+
+    .button:active {
+      transform: scale(.98);
+    }
+
+    .button:disabled {
+      opacity: .34;
+      cursor: not-allowed;
+    }
+
+    .button-primary {
+      color: #04120a;
+      background:
+        linear-gradient(135deg, var(--accent), #b7ffd0);
+      box-shadow:
+        0 14px 30px rgba(92,255,154,.12),
+        inset 0 1px 0 rgba(255,255,255,.8);
+    }
+
+    .button-secondary {
+      color: #fff;
+      background: var(--panel-strong);
+      border: 1px solid var(--line);
+    }
+
+    .button-reset {
+      grid-column: 1 / -1;
+      min-height: 48px;
+      color: var(--muted);
+      background: transparent;
+    }
+
+    .setup-card {
+      margin-top: 12px;
+      padding: 16px;
+      border: 1px solid rgba(255,204,102,.16);
+      border-radius: 20px;
+      background: rgba(255,204,102,.055);
+      display: none;
+    }
+
+    .setup-card.show {
+      display: block;
+    }
+
+    .setup-title {
+      margin: 0 0 7px;
+      font-size: 14px;
+      font-weight: 900;
+    }
+
+    .setup-text {
+      margin: 0;
+      color: #c9c0a7;
+      font-size: 12.5px;
+      line-height: 1.5;
+    }
+
+    .setup-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .mini-button {
+      min-height: 40px;
+      padding: 0 13px;
+      border: 1px solid var(--line);
+      border-radius: 13px;
+      color: #fff;
+      background: rgba(255,255,255,.06);
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .sheet-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      background: rgba(0,0,0,.68);
+      backdrop-filter: blur(12px);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      padding: 14px;
+    }
+
+    .sheet-backdrop.show {
+      display: flex;
+    }
+
+    .sheet {
+      width: min(100%, 540px);
+      max-height: min(88dvh, 720px);
+      overflow: auto;
+      border: 1px solid var(--line);
+      border-radius: 28px;
+      background: #0c0c0c;
+      box-shadow: 0 30px 100px rgba(0,0,0,.65);
+      padding: 18px;
+      animation: slideUp .24s ease-out;
+    }
+
+    @keyframes slideUp {
+      from { transform: translateY(24px); opacity: 0; }
+    }
+
+    .sheet-grabber {
+      width: 42px;
+      height: 5px;
+      margin: 0 auto 18px;
+      border-radius: 999px;
+      background: #303030;
+    }
+
+    .sheet-title {
+      margin: 0;
+      font-size: 22px;
+      letter-spacing: -.02em;
+    }
+
+    .sheet-intro {
+      margin: 8px 0 16px;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.55;
+    }
+
+    .help-step {
+      display: grid;
+      grid-template-columns: 34px 1fr;
+      gap: 12px;
+      padding: 14px 0;
+      border-top: 1px solid var(--line);
+    }
+
+    .step-number {
+      width: 34px;
+      height: 34px;
+      border-radius: 12px;
+      display: grid;
+      place-items: center;
+      color: var(--accent);
+      background: rgba(92,255,154,.08);
+      border: 1px solid rgba(92,255,154,.14);
+      font-size: 12px;
+      font-weight: 900;
+    }
+
+    .help-step h3 {
+      margin: 1px 0 5px;
+      font-size: 14px;
+    }
+
+    .help-step p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 12.5px;
+      line-height: 1.5;
+    }
+
+    .platform-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin: 16px 0 4px;
+    }
+
+    .tab {
+      min-height: 42px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      color: var(--muted);
+      background: rgba(255,255,255,.035);
+      font-weight: 850;
+      cursor: pointer;
+    }
+
+    .tab.active {
+      color: #fff;
+      background: rgba(255,255,255,.085);
+      border-color: rgba(255,255,255,.14);
+    }
+
+    .platform-panel {
+      display: none;
+    }
+
+    .platform-panel.active {
+      display: block;
+    }
+
+    .sheet-close {
+      width: 100%;
+      min-height: 52px;
+      margin-top: 12px;
+      border: 0;
+      border-radius: 16px;
+      background: #fff;
+      color: #000;
+      font-weight: 900;
+      cursor: pointer;
+    }
+
+    @media (min-width: 500px) {
+      .stats {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+
+      .stat {
+        min-height: 88px;
+        padding: 14px 12px;
+      }
+
+      .stat-value {
+        font-size: 18px;
+      }
+    }
+
+    @media (max-height: 760px) {
+      .gauge-wrap {
+        min-height: 315px;
+      }
+
+      .gauge {
+        width: min(72vw, 310px);
+      }
+
+      .speed-number {
+        font-size: clamp(82px, 24vw, 118px);
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      * {
+        animation: none !important;
+        transition: none !important;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="noise"></div>
+
+  <main class="app">
+    <header class="topbar">
+      <div class="logo-wrap">
+        <div class="logo-mark" aria-hidden="true"></div>
+        <div>
+          <h1 class="brand">Velocity</h1>
+          <div class="brand-sub">GPS Speed Tracker</div>
+        </div>
+      </div>
+
+      <button class="icon-button" id="helpButton" type="button" aria-label="GPS-Hilfe öffnen">
+        ?
+      </button>
+    </header>
+
+    <section class="tracker-card">
+      <div class="tracker-head">
+        <div class="gps-pill" id="gpsPill">
+          <span class="gps-dot"></span>
+          <span id="gpsText">GPS bereit</span>
+        </div>
+        <div class="trip-time" id="tripTime">00:00:00</div>
+      </div>
+
+      <div class="gauge-wrap">
+        <div class="gauge" id="gauge">
+          <div class="gauge-core">
+            <div>
+              <p class="speed-number" id="speed">0</p>
+              <div class="unit">km/h</div>
+              <div class="signal" id="signalText">Noch keine Messung</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <p class="tip" id="message">
+        Tippe auf <strong>GPS starten</strong>. Dein Browser fragt dann automatisch nach dem Standort.
+      </p>
+    </section>
+
+    <section class="stats" aria-label="Fahrdaten">
+      <article class="stat">
+        <span class="stat-label">Maximum</span>
+        <span class="stat-value" id="maxSpeed">0.0</span>
+      </article>
+      <article class="stat">
+        <span class="stat-label">Ø Speed</span>
+        <span class="stat-value" id="avgSpeed">0.0</span>
+      </article>
+      <article class="stat">
+        <span class="stat-label">Strecke</span>
+        <span class="stat-value" id="distance">0 m</span>
+      </article>
+      <article class="stat">
+        <span class="stat-label">Genauigkeit</span>
+        <span class="stat-value" id="accuracy">–</span>
+      </article>
+    </section>
+
+    <section class="setup-card" id="setupCard">
+      <h2 class="setup-title" id="setupTitle">Standort muss freigegeben werden</h2>
+      <p class="setup-text" id="setupText">
+        Öffne die GPS-Hilfe für genaue Schritte auf deinem Smartphone.
+      </p>
+      <div class="setup-actions">
+        <button class="mini-button" id="openHelpButton" type="button">GPS-Hilfe</button>
+        <button class="mini-button" id="retryButton" type="button">Erneut versuchen</button>
+      </div>
+    </section>
+
+    <section class="controls">
+      <button class="button button-primary" id="startButton" type="button">
+        GPS starten
+      </button>
+      <button class="button button-secondary" id="stopButton" type="button" disabled>
+        Stopp
+      </button>
+      <button class="button button-reset" id="resetButton" type="button">
+        Fahrt zurücksetzen
+      </button>
+    </section>
+  </main>
+
+  <div class="sheet-backdrop" id="helpSheet" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+    <section class="sheet">
+      <div class="sheet-grabber"></div>
+      <h2 class="sheet-title" id="helpTitle">Standort aktivieren</h2>
+      <p class="sheet-intro">
+        Du musst nichts in der App einstellen. Tippe zuerst auf „GPS starten“ und bestätige im Browser „Erlauben“.
+      </p>
+
+      <div class="help-step">
+        <div class="step-number">1</div>
+        <div>
+          <h3>App über HTTPS öffnen</h3>
+          <p>
+            GPS funktioniert normalerweise nicht, wenn du die HTML-Datei nur direkt aus dem Download-Ordner öffnest.
+            Die Seite muss über eine Adresse mit <strong>https://</strong> oder über <strong>localhost</strong> laufen.
+          </p>
+        </div>
+      </div>
+
+      <div class="help-step">
+        <div class="step-number">2</div>
+        <div>
+          <h3>„GPS starten“ drücken</h3>
+          <p>
+            Danach erscheint automatisch die Standort-Abfrage deines Browsers. Wähle „Erlauben“ oder „Beim Verwenden der App“.
+          </p>
+        </div>
+      </div>
+
+      <div class="platform-tabs">
+        <button class="tab active" data-tab="iphone" type="button">iPhone</button>
+        <button class="tab" data-tab="android" type="button">Android</button>
+      </div>
+
+      <div class="platform-panel active" id="iphone">
+        <div class="help-step">
+          <div class="step-number">3</div>
+          <div>
+            <h3>Falls du vorher „Nicht erlauben“ gedrückt hast</h3>
+            <p>
+              Öffne iPhone-Einstellungen → Datenschutz & Sicherheit → Ortungsdienste → Safari-Websites.
+              Wähle „Beim Verwenden der App“. Lade die Webseite danach neu.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div class="platform-panel" id="android">
+        <div class="help-step">
+          <div class="step-number">3</div>
+          <div>
+            <h3>Falls du vorher blockiert hast</h3>
+            <p>
+              Öffne Chrome → Drei Punkte → Einstellungen → Website-Einstellungen → Standort.
+              Erlaube den Standort für diese Webseite und lade sie neu.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div class="help-step">
+        <div class="step-number">4</div>
+        <div>
+          <h3>Für genaue Werte nach draußen gehen</h3>
+          <p>
+            GPS ist draußen deutlich genauer. Die erste brauchbare Messung kann einige Sekunden dauern.
+          </p>
+        </div>
+      </div>
+
+      <button class="sheet-close" id="closeHelpButton" type="button">Verstanden</button>
+    </section>
+  </div>
+
+  <script>
+    "use strict";
+
+    const ui = {
+      gauge: document.getElementById("gauge"),
+      speed: document.getElementById("speed"),
+      maxSpeed: document.getElementById("maxSpeed"),
+      avgSpeed: document.getElementById("avgSpeed"),
+      distance: document.getElementById("distance"),
+      accuracy: document.getElementById("accuracy"),
+      signalText: document.getElementById("signalText"),
+      message: document.getElementById("message"),
+      gpsPill: document.getElementById("gpsPill"),
+      gpsText: document.getElementById("gpsText"),
+      tripTime: document.getElementById("tripTime"),
+      startButton: document.getElementById("startButton"),
+      stopButton: document.getElementById("stopButton"),
+      resetButton: document.getElementById("resetButton"),
+      helpButton: document.getElementById("helpButton"),
+      openHelpButton: document.getElementById("openHelpButton"),
+      retryButton: document.getElementById("retryButton"),
+      helpSheet: document.getElementById("helpSheet"),
+      closeHelpButton: document.getElementById("closeHelpButton"),
+      setupCard: document.getElementById("setupCard"),
+      setupTitle: document.getElementById("setupTitle"),
+      setupText: document.getElementById("setupText")
+    };
+
+    let watchId = null;
+    let wakeLock = null;
+    let timerId = null;
+    let startedAt = null;
+    let elapsedBeforePause = 0;
+
+    let lastPoint = null;
+    let lastAcceptedTimestamp = null;
+    let distanceMeters = 0;
+    let maxSpeedKmh = 0;
+    let movingTimeSeconds = 0;
+    let weightedSpeedSum = 0;
+    let speedSamples = [];
+
+    const MAX_REASONABLE_SPEED_KMH = 350;
+    const MAX_ACCEPTED_ACCURACY_METERS = 80;
+    const MIN_DISTANCE_METERS = 1.5;
+    const STOP_THRESHOLD_KMH = 1.2;
+    const GAUGE_MAX_KMH = 200;
+
+    function setGpsState(type, text) {
+      ui.gpsPill.className = "gps-pill" + (type ? ` ${type}` : "");
+      ui.gpsText.textContent = text;
+    }
+
+    function setGauge(speedKmh) {
+      const clamped = Math.max(0, Math.min(speedKmh, GAUGE_MAX_KMH));
+      const degrees = (clamped / GAUGE_MAX_KMH) * 270;
+      document.documentElement.style.setProperty("--ring", `${degrees}deg`);
+    }
+
+    function formatDistance(meters) {
+      return meters < 1000
+        ? `${Math.round(meters)} m`
+        : `${(meters / 1000).toFixed(2)} km`;
+    }
+
+    function formatDuration(totalSeconds) {
+      const seconds = Math.max(0, Math.floor(totalSeconds));
+      const hours = String(Math.floor(seconds / 3600)).padStart(2, "0");
+      const minutes = String(Math.floor((seconds % 3600) / 60)).padStart(2, "0");
+      const remainingSeconds = String(seconds % 60).padStart(2, "0");
+      return `${hours}:${minutes}:${remainingSeconds}`;
+    }
+
+    function getElapsedSeconds() {
+      if (startedAt === null) return elapsedBeforePause;
+      return elapsedBeforePause + (Date.now() - startedAt) / 1000;
+    }
+
+    function startTimer() {
+      if (startedAt === null) startedAt = Date.now();
+      clearInterval(timerId);
+      timerId = setInterval(() => {
+        ui.tripTime.textContent = formatDuration(getElapsedSeconds());
+      }, 500);
+    }
+
+    function stopTimer() {
+      if (startedAt !== null) {
+        elapsedBeforePause += (Date.now() - startedAt) / 1000;
+        startedAt = null;
+      }
+      clearInterval(timerId);
+      timerId = null;
+      ui.tripTime.textContent = formatDuration(elapsedBeforePause);
+    }
+
+    function haversineDistance(a, b) {
+      const earthRadius = 6371000;
+      const toRad = value => value * Math.PI / 180;
+
+      const lat1 = toRad(a.latitude);
+      const lat2 = toRad(b.latitude);
+      const deltaLat = toRad(b.latitude - a.latitude);
+      const deltaLon = toRad(b.longitude - a.longitude);
+
+      const h =
+        Math.sin(deltaLat / 2) ** 2 +
+        Math.cos(lat1) * Math.cos(lat2) * Math.sin(deltaLon / 2) ** 2;
+
+      return 2 * earthRadius * Math.asin(Math.sqrt(h));
+    }
+
+    function smoothSpeed(speedKmh) {
+      speedSamples.push(speedKmh);
+      if (speedSamples.length > 5) speedSamples.shift();
+
+      const weights = [1, 2, 3, 4, 5].slice(-speedSamples.length);
+      const totalWeight = weights.reduce((sum, weight) => sum + weight, 0);
+
+      return speedSamples.reduce(
+        (sum, value, index) => sum + value * weights[index],
+        0
+      ) / totalWeight;
+    }
+
+    function render(currentSpeedKmh = 0) {
+      const visibleSpeed =
+        currentSpeedKmh < STOP_THRESHOLD_KMH ? 0 : currentSpeedKmh;
+
+      ui.speed.textContent = String(Math.round(visibleSpeed));
+      setGauge(visibleSpeed);
+
+      ui.maxSpeed.textContent = `${maxSpeedKmh.toFixed(1)}`;
+      const average =
+        movingTimeSeconds > 0 ? weightedSpeedSum / movingTimeSeconds : 0;
+      ui.avgSpeed.textContent = `${average.toFixed(1)}`;
+      ui.distance.textContent = formatDistance(distanceMeters);
+    }
+
+    function showSetup(title, text) {
+      ui.setupTitle.textContent = title;
+      ui.setupText.textContent = text;
+      ui.setupCard.classList.add("show");
+    }
+
+    function hideSetup() {
+      ui.setupCard.classList.remove("show");
+    }
+
+    function openHelp() {
+      ui.helpSheet.classList.add("show");
+      document.body.style.overflow = "hidden";
+    }
+
+    function closeHelp() {
+      ui.helpSheet.classList.remove("show");
+      document.body.style.overflow = "";
+    }
+
+    async function updatePermissionState() {
+      if (!navigator.permissions || !navigator.permissions.query) return;
+
+      try {
+        const permission = await navigator.permissions.query({ name: "geolocation" });
+
+        if (permission.state === "denied") {
+          setGpsState("error", "Standort blockiert");
+          showSetup(
+            "Standort ist blockiert",
+            "Öffne die GPS-Hilfe und erlaube den Standort in deinen Browser- oder Handy-Einstellungen."
+          );
+        }
+
+        permission.onchange = updatePermissionState;
+      } catch {
+        // Safari unterstützt diese Abfrage teilweise nicht. Die GPS-Abfrage selbst funktioniert trotzdem.
+      }
+    }
+
+    async function requestWakeLock() {
+      if (!("wakeLock" in navigator)) return;
+      try {
+        wakeLock = await navigator.wakeLock.request("screen");
+      } catch {
+        wakeLock = null;
+      }
+    }
+
+    async function releaseWakeLock() {
+      if (!wakeLock) return;
+      try {
+        await wakeLock.release();
+      } catch {
+        // Kann vom Browser bereits automatisch aufgehoben worden sein.
+      } finally {
+        wakeLock = null;
+      }
+    }
+
+    function handlePosition(position) {
+      const { latitude, longitude, accuracy, speed } = position.coords;
+      const timestamp = position.timestamp;
+
+      hideSetup();
+
+      ui.accuracy.textContent = Number.isFinite(accuracy)
+        ? `±${Math.round(accuracy)} m`
+        : "–";
+
+      if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
+        ui.message.textContent = "Ungültige GPS-Daten empfangen.";
+        return;
+      }
+
+      const point = { latitude, longitude, accuracy, timestamp };
+      let rawSpeedKmh = null;
+
+      if (Number.isFinite(speed) && speed >= 0) {
+        rawSpeedKmh = speed * 3.6;
+      }
+
+      if (rawSpeedKmh === null && lastPoint) {
+        const elapsedSeconds = (timestamp - lastPoint.timestamp) / 1000;
+        if (elapsedSeconds > 0) {
+          const segmentMeters = haversineDistance(lastPoint, point);
+          rawSpeedKmh = (segmentMeters / elapsedSeconds) * 3.6;
+        }
+      }
+
+      if (
+        lastPoint &&
+        accuracy <= MAX_ACCEPTED_ACCURACY_METERS &&
+        lastPoint.accuracy <= MAX_ACCEPTED_ACCURACY_METERS
+      ) {
+        const segmentMeters = haversineDistance(lastPoint, point);
+        const elapsedSeconds = (timestamp - lastPoint.timestamp) / 1000;
+        const segmentSpeedKmh =
+          elapsedSeconds > 0 ? (segmentMeters / elapsedSeconds) * 3.6 : 0;
+
+        if (
+          segmentMeters >= MIN_DISTANCE_METERS &&
+          segmentSpeedKmh <= MAX_REASONABLE_SPEED_KMH
+        ) {
+          distanceMeters += segmentMeters;
+        }
+      }
+
+      lastPoint = point;
+
+      if (
+        rawSpeedKmh === null ||
+        !Number.isFinite(rawSpeedKmh) ||
+        rawSpeedKmh < 0 ||
+        rawSpeedKmh > MAX_REASONABLE_SPEED_KMH
+      ) {
+        ui.signalText.textContent = "GPS wird stabilisiert";
+        ui.message.innerHTML = "GPS-Signal wird gesucht. <strong>Gehe am besten nach draußen.</strong>";
+        return;
+      }
+
+      const currentSpeedKmh = smoothSpeed(rawSpeedKmh);
+      maxSpeedKmh = Math.max(maxSpeedKmh, currentSpeedKmh);
+
+      if (lastAcceptedTimestamp !== null) {
+        const deltaSeconds = Math.min(
+          Math.max((timestamp - lastAcceptedTimestamp) / 1000, 0),
+          10
+        );
+
+        if (currentSpeedKmh >= STOP_THRESHOLD_KMH) {
+          movingTimeSeconds += deltaSeconds;
+          weightedSpeedSum += currentSpeedKmh * deltaSeconds;
+        }
+      }
+
+      lastAcceptedTimestamp = timestamp;
+
+      if (accuracy <= 15) {
+        ui.signalText.textContent = "Sehr gutes GPS-Signal";
+      } else if (accuracy <= 35) {
+        ui.signalText.textContent = "Gutes GPS-Signal";
+      } else if (accuracy <= MAX_ACCEPTED_ACCURACY_METERS) {
+        ui.signalText.textContent = "Schwaches GPS-Signal";
+      } else {
+        ui.signalText.textContent = "GPS ungenau";
+      }
+
+      ui.message.innerHTML =
+        accuracy > MAX_ACCEPTED_ACCURACY_METERS
+          ? "Das Signal ist ungenau. <strong>Gehe möglichst nach draußen.</strong>"
+          : "Live-Messung aktiv. Die Geschwindigkeit wird direkt per GPS berechnet.";
+
+      render(currentSpeedKmh);
+    }
+
+    function handleError(error) {
+      const messages = {
+        1: {
+          title: "Standort wurde blockiert",
+          text: "Öffne die GPS-Hilfe und erlaube den Standort in den Handy- oder Browser-Einstellungen."
+        },
+        2: {
+          title: "Kein GPS-Signal",
+          text: "Aktiviere die Ortungsdienste deines Handys und gehe möglichst nach draußen."
+        },
+        3: {
+          title: "GPS braucht zu lange",
+          text: "Prüfe deine Ortungsdienste und versuche es erneut."
+        }
+      };
+
+      const info = messages[error.code] || {
+        title: "GPS-Fehler",
+        text: "Der Standort konnte nicht gelesen werden."
+      };
+
+      setGpsState("error", info.title);
+      ui.signalText.textContent = "Keine GPS-Daten";
+      ui.message.textContent = info.text;
+      showSetup(info.title, info.text);
+      stopTracking(false);
+    }
+
+    async function startTracking() {
+      if (!window.isSecureContext) {
+        setGpsState("error", "HTTPS erforderlich");
+        ui.signalText.textContent = "Unsichere Verbindung";
+        ui.message.innerHTML =
+          "GPS funktioniert erst, wenn die Seite über <strong>https://</strong> oder <strong>localhost</strong> geöffnet wird.";
+        showSetup(
+          "HTTPS ist erforderlich",
+          "Eine direkt geöffnete HTML-Datei darf den Standort meistens nicht verwenden. Öffne die GPS-Hilfe."
+        );
+        openHelp();
+        return;
+      }
+
+      if (!("geolocation" in navigator)) {
+        setGpsState("error", "Nicht unterstützt");
+        showSetup(
+          "Browser nicht unterstützt",
+          "Dieser Browser kann keinen Standort an Webseiten übergeben."
+        );
+        return;
+      }
+
+      if (watchId !== null) return;
+
+      hideSetup();
+      ui.startButton.disabled = true;
+      ui.stopButton.disabled = false;
+      setGpsState("active", "GPS verbindet");
+      ui.signalText.textContent = "Standort wird gesucht";
+      ui.message.textContent =
+        "Bestätige jetzt die Standort-Abfrage deines Browsers mit „Erlauben“.";
+      startTimer();
+      await requestWakeLock();
+
+      watchId = navigator.geolocation.watchPosition(
+        handlePosition,
+        handleError,
+        {
+          enableHighAccuracy: true,
+          maximumAge: 500,
+          timeout: 18000
+        }
+      );
+    }
+
+    function stopTracking(updateMessage = true) {
+      if (watchId !== null) {
+        navigator.geolocation.clearWatch(watchId);
+        watchId = null;
+      }
+
+      stopTimer();
+      releaseWakeLock();
+      ui.startButton.disabled = false;
+      ui.stopButton.disabled = true;
+      speedSamples = [];
+      lastPoint = null;
+      lastAcceptedTimestamp = null;
+
+      setGpsState("", "GPS pausiert");
+      ui.signalText.textContent = "Messung pausiert";
+      render(0);
+
+      if (updateMessage) {
+        ui.message.innerHTML =
+          "Die Fahrt ist pausiert. <strong>Deine Werte bleiben gespeichert.</strong>";
+      }
+    }
+
+    function resetValues() {
+      distanceMeters = 0;
+      maxSpeedKmh = 0;
+      movingTimeSeconds = 0;
+      weightedSpeedSum = 0;
+      lastPoint = null;
+      lastAcceptedTimestamp = null;
+      speedSamples = [];
+      elapsedBeforePause = 0;
+      startedAt = watchId !== null ? Date.now() : null;
+
+      ui.tripTime.textContent = "00:00:00";
+      ui.accuracy.textContent = "–";
+      render(0);
+
+      ui.message.textContent =
+        watchId === null
+          ? "Fahrt wurde zurückgesetzt."
+          : "Fahrt zurückgesetzt. Die GPS-Messung läuft weiter.";
+    }
+
+    ui.startButton.addEventListener("click", startTracking);
+    ui.stopButton.addEventListener("click", () => stopTracking(true));
+    ui.resetButton.addEventListener("click", resetValues);
+    ui.retryButton.addEventListener("click", startTracking);
+
+    ui.helpButton.addEventListener("click", openHelp);
+    ui.openHelpButton.addEventListener("click", openHelp);
+    ui.closeHelpButton.addEventListener("click", closeHelp);
+
+    ui.helpSheet.addEventListener("click", event => {
+      if (event.target === ui.helpSheet) closeHelp();
+    });
+
+    document.querySelectorAll(".tab").forEach(tab => {
+      tab.addEventListener("click", () => {
+        document.querySelectorAll(".tab").forEach(item => item.classList.remove("active"));
+        document.querySelectorAll(".platform-panel").forEach(panel => panel.classList.remove("active"));
+
+        tab.classList.add("active");
+        document.getElementById(tab.dataset.tab).classList.add("active");
+      });
+    });
+
+    document.addEventListener("visibilitychange", async () => {
+      if (document.visibilityState === "visible" && watchId !== null) {
+        await requestWakeLock();
+      }
+    });
+
+    window.addEventListener("pagehide", () => {
+      if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+    });
+
+    if (!window.isSecureContext) {
+      setGpsState("error", "HTTPS erforderlich");
+      showSetup(
+        "So funktioniert GPS",
+        "Die Datei muss über eine HTTPS-Webseite oder localhost geöffnet werden. Tippe auf GPS-Hilfe."
+      );
+    }
+
+    updatePermissionState();
+    render(0);
+  </script>
+</body>
+</html>
