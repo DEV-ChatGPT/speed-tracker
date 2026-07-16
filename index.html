@@ -3,23 +3,18 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <meta name="theme-color" content="#050505" />
+  <meta name="theme-color" content="#000000" />
   <meta name="color-scheme" content="dark" />
-  <title>Velocity — GPS Speed Tracker</title>
+  <title>Speed</title>
 
   <style>
     :root {
-      --bg: #050505;
-      --panel: rgba(255,255,255,.055);
-      --panel-strong: rgba(255,255,255,.085);
-      --line: rgba(255,255,255,.09);
-      --text: #ffffff;
-      --muted: #8f959d;
-      --accent: #5cff9a;
-      --accent-2: #38d9ff;
-      --danger: #ff5d73;
-      --warning: #ffcc66;
-      --ring: 0deg;
+      --bg: #000;
+      --text: #fff;
+      --muted: #6f6f74;
+      --line: #1a1a1d;
+      --accent: #59ff91;
+      --danger: #ff5a68;
     }
 
     * {
@@ -27,13 +22,506 @@
       -webkit-tap-highlight-color: transparent;
     }
 
-    html {
+    html,
+    body {
+      margin: 0;
       min-height: 100%;
       background: var(--bg);
+      color: var(--text);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
+        "Segoe UI", sans-serif;
     }
 
     body {
+      min-height: 100dvh;
+      overflow: hidden;
+      overscroll-behavior: none;
+    }
+
+    button {
+      font: inherit;
+    }
+
+    .app {
+      width: min(100%, 520px);
+      min-height: 100dvh;
+      margin: 0 auto;
+      padding:
+        max(18px, env(safe-area-inset-top))
+        18px
+        max(18px, env(safe-area-inset-bottom));
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+      gap: 12px;
+    }
+
+    .top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 34px;
+    }
+
+    .brand {
       margin: 0;
+      font-size: 13px;
+      font-weight: 900;
+      letter-spacing: .18em;
+      text-transform: uppercase;
+    }
+
+    .status {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 750;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #45454a;
+    }
+
+    .status.active {
+      color: var(--accent);
+    }
+
+    .status.active .dot {
+      background: var(--accent);
+      box-shadow: 0 0 16px rgba(89, 255, 145, .75);
+    }
+
+    .status.error {
+      color: var(--danger);
+    }
+
+    .status.error .dot {
+      background: var(--danger);
+    }
+
+    .speed-area {
+      min-height: 0;
+      display: grid;
+      place-items: center;
+      text-align: center;
+    }
+
+    .speed {
+      margin: 0;
+      font-size: clamp(150px, 46vw, 255px);
+      line-height: .78;
+      font-weight: 950;
+      letter-spacing: -.085em;
+      font-variant-numeric: tabular-nums;
+      transform: translateX(-.04em);
+    }
+
+    .unit {
+      margin-top: 28px;
+      color: var(--muted);
+      font-size: 15px;
+      font-weight: 850;
+      letter-spacing: .28em;
+      text-transform: uppercase;
+    }
+
+    .error-message {
+      min-height: 20px;
+      margin-top: 18px;
+      color: var(--danger);
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .bottom {
+      display: grid;
+      gap: 10px;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      border-top: 1px solid var(--line);
+      border-bottom: 1px solid var(--line);
+    }
+
+    .stat {
+      padding: 15px 4px;
+      text-align: center;
+    }
+
+    .stat + .stat {
+      border-left: 1px solid var(--line);
+    }
+
+    .label {
+      display: block;
+      color: var(--muted);
+      font-size: 10px;
+      font-weight: 900;
+      letter-spacing: .13em;
+      text-transform: uppercase;
+    }
+
+    .value {
+      display: block;
+      margin-top: 7px;
+      font-size: 20px;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .main-button {
+      width: 100%;
+      min-height: 58px;
+      border: 0;
+      border-radius: 17px;
+      background: #fff;
+      color: #000;
+      cursor: pointer;
+      font-weight: 900;
+      transition: transform .1s ease, opacity .1s ease;
+    }
+
+    .main-button.stop {
+      background: #151517;
+      color: #fff;
+      border: 1px solid var(--line);
+    }
+
+    .main-button:active {
+      transform: scale(.985);
+    }
+
+    .reset-button {
+      min-height: 38px;
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    @media (max-height: 650px) {
+      .speed {
+        font-size: clamp(120px, 38vw, 190px);
+      }
+
+      .unit {
+        margin-top: 18px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      * {
+        transition: none !important;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <main class="app">
+    <header class="top">
+      <h1 class="brand">Speed</h1>
+
+      <div class="status" id="status">
+        <span class="dot"></span>
+        <span id="statusText">Bereit</span>
+      </div>
+    </header>
+
+    <section class="speed-area">
+      <div>
+        <p class="speed" id="speed">0</p>
+        <div class="unit">km/h</div>
+        <div class="error-message" id="errorMessage"></div>
+      </div>
+    </section>
+
+    <section class="bottom">
+      <div class="stats">
+        <div class="stat">
+          <span class="label">Maximum</span>
+          <span class="value" id="maxSpeed">0.0 km/h</span>
+        </div>
+
+        <div class="stat">
+          <span class="label">Strecke</span>
+          <span class="value" id="distance">0 m</span>
+        </div>
+      </div>
+
+      <button class="main-button" id="mainButton" type="button">
+        Start
+      </button>
+
+      <button class="reset-button" id="resetButton" type="button">
+        Zurücksetzen
+      </button>
+    </section>
+  </main>
+
+  <script>
+    "use strict";
+
+    const ui = {
+      speed: document.getElementById("speed"),
+      maxSpeed: document.getElementById("maxSpeed"),
+      distance: document.getElementById("distance"),
+      status: document.getElementById("status"),
+      statusText: document.getElementById("statusText"),
+      errorMessage: document.getElementById("errorMessage"),
+      mainButton: document.getElementById("mainButton"),
+      resetButton: document.getElementById("resetButton")
+    };
+
+    let watchId = null;
+    let wakeLock = null;
+    let lastPoint = null;
+    let maxSpeedKmh = 0;
+    let distanceMeters = 0;
+    let lastVisibleSpeed = 0;
+
+    const STOP_THRESHOLD_KMH = 1.0;
+    const MAX_SPEED_KMH = 350;
+    const MAX_ACCURACY_METERS = 75;
+    const MIN_SEGMENT_METERS = 1.2;
+
+    function setStatus(type, text) {
+      ui.status.className = "status" + (type ? ` ${type}` : "");
+      ui.statusText.textContent = text;
+    }
+
+    function formatDistance(meters) {
+      return meters < 1000
+        ? `${Math.round(meters)} m`
+        : `${(meters / 1000).toFixed(2)} km`;
+    }
+
+    function haversine(a, b) {
+      const radius = 6371000;
+      const toRad = value => value * Math.PI / 180;
+
+      const lat1 = toRad(a.latitude);
+      const lat2 = toRad(b.latitude);
+      const dLat = toRad(b.latitude - a.latitude);
+      const dLon = toRad(b.longitude - a.longitude);
+
+      const h =
+        Math.sin(dLat / 2) ** 2 +
+        Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon / 2) ** 2;
+
+      return 2 * radius * Math.asin(Math.sqrt(h));
+    }
+
+    function renderSpeed(speedKmh) {
+      const visible = speedKmh < STOP_THRESHOLD_KMH ? 0 : speedKmh;
+
+      // Nur sehr leichte Glättung, damit die Anzeige schneller reagiert.
+      const displayed =
+        Math.abs(visible - lastVisibleSpeed) > 8
+          ? visible
+          : (visible * 0.82 + lastVisibleSpeed * 0.18);
+
+      lastVisibleSpeed = displayed;
+      ui.speed.textContent = String(Math.round(displayed));
+
+      maxSpeedKmh = Math.max(maxSpeedKmh, visible);
+      ui.maxSpeed.textContent = `${maxSpeedKmh.toFixed(1)} km/h`;
+      ui.distance.textContent = formatDistance(distanceMeters);
+    }
+
+    async function requestWakeLock() {
+      if (!("wakeLock" in navigator)) return;
+
+      try {
+        wakeLock = await navigator.wakeLock.request("screen");
+      } catch {
+        wakeLock = null;
+      }
+    }
+
+    async function releaseWakeLock() {
+      if (!wakeLock) return;
+
+      try {
+        await wakeLock.release();
+      } catch {
+        // Bereits vom Browser beendet.
+      } finally {
+        wakeLock = null;
+      }
+    }
+
+    function onPosition(position) {
+      const {
+        latitude,
+        longitude,
+        accuracy,
+        speed
+      } = position.coords;
+
+      const timestamp = position.timestamp;
+      const point = { latitude, longitude, accuracy, timestamp };
+
+      ui.errorMessage.textContent = "";
+      setStatus("active", "Live");
+
+      let speedKmh = null;
+
+      // Direkter GPS-Speed ist am schnellsten und wird bevorzugt.
+      if (Number.isFinite(speed) && speed >= 0) {
+        speedKmh = speed * 3.6;
+      }
+
+      // Fallback über Distanz und Zeit.
+      if (speedKmh === null && lastPoint) {
+        const seconds = (timestamp - lastPoint.timestamp) / 1000;
+
+        if (seconds > 0) {
+          speedKmh = (haversine(lastPoint, point) / seconds) * 3.6;
+        }
+      }
+
+      if (
+        lastPoint &&
+        Number.isFinite(accuracy) &&
+        Number.isFinite(lastPoint.accuracy) &&
+        accuracy <= MAX_ACCURACY_METERS &&
+        lastPoint.accuracy <= MAX_ACCURACY_METERS
+      ) {
+        const segment = haversine(lastPoint, point);
+        const seconds = (timestamp - lastPoint.timestamp) / 1000;
+        const segmentSpeed = seconds > 0 ? (segment / seconds) * 3.6 : 0;
+
+        if (
+          segment >= MIN_SEGMENT_METERS &&
+          segmentSpeed <= MAX_SPEED_KMH
+        ) {
+          distanceMeters += segment;
+        }
+      }
+
+      lastPoint = point;
+
+      if (
+        speedKmh === null ||
+        !Number.isFinite(speedKmh) ||
+        speedKmh < 0 ||
+        speedKmh > MAX_SPEED_KMH
+      ) {
+        return;
+      }
+
+      renderSpeed(speedKmh);
+    }
+
+    function onError(error) {
+      const messages = {
+        1: "Standort erlauben",
+        2: "Kein GPS-Signal",
+        3: "GPS erneut starten"
+      };
+
+      ui.errorMessage.textContent = messages[error.code] || "GPS-Fehler";
+      setStatus("error", "Fehler");
+      stopTracking(false);
+    }
+
+    async function startTracking() {
+      ui.errorMessage.textContent = "";
+
+      if (!window.isSecureContext) {
+        ui.errorMessage.textContent = "HTTPS erforderlich";
+        setStatus("error", "Fehler");
+        return;
+      }
+
+      if (!("geolocation" in navigator)) {
+        ui.errorMessage.textContent = "GPS nicht unterstützt";
+        setStatus("error", "Fehler");
+        return;
+      }
+
+      if (watchId !== null) return;
+
+      ui.mainButton.textContent = "Stopp";
+      ui.mainButton.classList.add("stop");
+      setStatus("active", "GPS");
+      await requestWakeLock();
+
+      watchId = navigator.geolocation.watchPosition(
+        onPosition,
+        onError,
+        {
+          enableHighAccuracy: true,
+          maximumAge: 0,
+          timeout: 10000
+        }
+      );
+    }
+
+    function stopTracking(updateStatus = true) {
+      if (watchId !== null) {
+        navigator.geolocation.clearWatch(watchId);
+        watchId = null;
+      }
+
+      releaseWakeLock();
+      lastPoint = null;
+      lastVisibleSpeed = 0;
+      renderSpeed(0);
+
+      ui.mainButton.textContent = "Start";
+      ui.mainButton.classList.remove("stop");
+
+      if (updateStatus) {
+        setStatus("", "Pausiert");
+      }
+    }
+
+    function resetTracking() {
+      maxSpeedKmh = 0;
+      distanceMeters = 0;
+      lastPoint = null;
+      lastVisibleSpeed = 0;
+
+      ui.speed.textContent = "0";
+      ui.maxSpeed.textContent = "0.0 km/h";
+      ui.distance.textContent = "0 m";
+      ui.errorMessage.textContent = "";
+    }
+
+    ui.mainButton.addEventListener("click", () => {
+      if (watchId === null) {
+        startTracking();
+      } else {
+        stopTracking(true);
+      }
+    });
+
+    ui.resetButton.addEventListener("click", resetTracking);
+
+    document.addEventListener("visibilitychange", async () => {
+      if (document.visibilityState === "visible" && watchId !== null) {
+        await requestWakeLock();
+      }
+    });
+
+    window.addEventListener("pagehide", () => {
+      if (watchId !== null) {
+        navigator.geolocation.clearWatch(watchId);
+      }
+    });
+  </script>
+</body>
+</html>
       min-height: 100dvh;
       color: var(--text);
       background:
